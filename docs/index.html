@@ -11,7 +11,6 @@
   th:first-child, td:first-child { text-align: left; }
   th { cursor: pointer; }
   .note { color: #555; }
-  .badge { border: 1px solid #888; border-radius: 0.5rem; padding: 0 0.4rem; font-size: 0.8em; }
 </style>
 </head>
 <body>
@@ -28,15 +27,10 @@
       <option value="strip">ストリップス債（理論価格）</option>
     </select>
   </label>
-  <label>ローカル上書き JSON
-    <input type="file" id="overlay" accept="application/json">
-  </label>
 </p>
 <p class="note">単価は FedInvest（米国財務省）の End of Day 参考価格（額面100あたりクリーンプライス）で、
 証券会社の販売単価ではありません。ストリップス債はパーイールドカーブからの理論価格です。
 TIPS の利回りは実質利回り、FRN は利率リセットのため利回りを表示しません。</p>
-<p class="note">ローカル上書きはブラウザ内でのみ読み込み、送信・保存されません。
-形式は <code>{"items": {"&lt;id&gt;": {"available": true}}}</code> です。</p>
 <table>
   <thead><tr id="head"></tr></thead>
   <tbody id="body"></tbody>
@@ -57,7 +51,6 @@ const COLUMNS = [
 
 const KIND_LABELS = { coupon: "利付債", bill: "T-Bill", tips: "TIPS", frn: "FRN", strip: "ストリップス" };
 let items = [];
-let overlay = {};
 let sortKey = "remaining_years";
 let sortDir = 1; // 1 = 昇順, -1 = 降順
 
@@ -68,7 +61,7 @@ function render() {
     const arrow = key === sortKey ? (sortDir === 1 ? " ▲" : " ▼") : "";
     const aria = key === sortKey ? ` aria-sort="${sortDir === 1 ? "ascending" : "descending"}"` : "";
     return `<th data-key="${key}"${aria}>${label}${arrow}</th>`;
-  }).join("") + "<th>上書き</th>";
+  }).join("");
   head.querySelectorAll("th[data-key]").forEach((th) => {
     th.onclick = () => {
       if (sortKey === th.dataset.key) {
@@ -97,9 +90,7 @@ function render() {
         : typeof v === "number" ? fmt(v, digits) : (v ?? "—");
       return `<td>${text}</td>`;
     }).join("");
-    const ov = overlay[it.id];
-    const badge = ov ? `<span class="badge">${ov.available ? "対象" : "対象外"}</span>` : "";
-    return `<tr>${cells}<td>${badge}</td></tr>`;
+    return `<tr>${cells}</tr>`;
   }).join("");
 }
 
@@ -109,13 +100,6 @@ document.getElementById("meta").textContent =
   `価格日: ${data.price_date ?? "—"} / 受渡日: ${data.settlement_date ?? "—"} / 生成: ${data.generated_at ?? "—"}` +
   (data.sample ? " / サンプルデータ（実勢価格ではありません）" : "");
 document.getElementById("kind").onchange = render;
-document.getElementById("overlay").onchange = async (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-  const parsed = JSON.parse(await file.text());
-  overlay = parsed.items || {};
-  render();
-};
 render();
 </script>
 </body>

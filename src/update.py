@@ -351,6 +351,14 @@ def main() -> None:
         "sample": False,
         "items": items,
     }
+    if OUTPUT_PATH.exists():
+        existing = json.loads(OUTPUT_PATH.read_text(encoding="utf-8"))
+        if (
+            existing.get("price_date") == payload["price_date"]
+            and existing.get("items") == payload["items"]
+        ):
+            print(f"price_date={price_date} no change")
+            return
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_PATH.write_text(
         json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
