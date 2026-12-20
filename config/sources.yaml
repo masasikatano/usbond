@@ -1,10 +1,15 @@
-# 公開データ源の定義（取得パイプラインは未実装）
+# 公開データ源の定義
 sources:
-  - id: treasury
-    name: U.S. Department of the Treasury
+  - id: fedinvest
+    name: FedInvest Historical Prices (Bureau of the Fiscal Service)
     kind: public
-    note: Daily Treasury Par Yield Curve Rates 等
-  - id: fred
-    name: FRED (Federal Reserve Bank of St. Louis)
+    url: https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate.htm
+    note: >
+      市場性米国債の CUSIP 別日次価格（Buy / Sell / End of Day、額面100あたり
+      クリーンプライス）。market-based Treasury special securities 向けの
+      参考価格であり、証券会社の販売単価ではない。RATE は小数（0.035 = 3.5%）。
+  - id: treasury_par_curve
+    name: Daily Treasury Par Yield Curve Rates (U.S. Department of the Treasury)
     kind: public
-    note: 金利系列。キーが必要な場合は環境変数で渡し、リポジトリに書かない
+    url: https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+    note: ストリップス債の理論価格の算出に使う。CSV / XML で日次公開、キー不要。

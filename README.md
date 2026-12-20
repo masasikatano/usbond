@@ -7,7 +7,7 @@
 
 このリポジトリに置くのは公開情報と汎用計算だけです。
 
-- 置く: 米国財務省・FRED 等の公開データ、汎用的な債券計算、比較 UI、サンプルデータ
+- 置く: 米国財務省・FRED 等の公開データ、汎用的な債券計算、比較 UI
 - 置かない: 証券会社ログイン後に取得した一覧・単価・利回り・取扱有無、個人の資産額・配分ルール・購入判定
 
 証券会社固有の購入可能銘柄への絞り込みと個人の判定ロジックは、非公開リポジトリ側で扱います。
@@ -16,12 +16,19 @@
 
 ## 現在の状態
 
-骨格段階です。`docs/data/latest.json` は表示確認用のサンプルデータであり、実勢価格ではありません。
-実データ更新パイプライン（公開データ源からの取得）は `spec.md` の未実装項目です。
+`docs/data/latest.json` は FedInvest（Bureau of the Fiscal Service）の
+End of Day 参考価格（CUSIP 別、額面100あたりクリーンプライス）です。
+これは market-based Treasury special securities 向けの参考価格であり、
+証券会社で実際に買える販売単価ではありません。
+ストリップス債は FedInvest に含まれないため、Daily Treasury Par Yield
+Curve Rates から補間した理論価格を `price_basis` で区別して載せています。
+更新は GitHub Actions（火〜土 01:00 UTC）が `python -m src.update` を実行し、
+変更があればコミットします。
 
 ## 使い方
 
 ```bash
+python3 -m src.update   # 公開データから docs/data/latest.json を再生成
 ./run_local.sh          # http://127.0.0.1:8080/ で閲覧
 python3 -m pytest -q    # テスト（pytest が必要）
 ```

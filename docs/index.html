@@ -22,13 +22,19 @@
     <select id="kind">
       <option value="">すべて</option>
       <option value="coupon">利付債</option>
-      <option value="strip">ストリップス債</option>
+      <option value="bill">T-Bill</option>
+      <option value="tips">TIPS</option>
+      <option value="frn">FRN</option>
+      <option value="strip">ストリップス債（理論価格）</option>
     </select>
   </label>
   <label>ローカル上書き JSON
     <input type="file" id="overlay" accept="application/json">
   </label>
 </p>
+<p class="note">単価は FedInvest（米国財務省）の End of Day 参考価格（額面100あたりクリーンプライス）で、
+証券会社の販売単価ではありません。ストリップス債はパーイールドカーブからの理論価格です。
+TIPS の利回りは実質利回り、FRN は利率リセットのため利回りを表示しません。</p>
 <p class="note">ローカル上書きはブラウザ内でのみ読み込み、送信・保存されません。
 形式は <code>{"items": {"&lt;id&gt;": {"available": true}}}</code> です。</p>
 <table>
@@ -49,6 +55,7 @@ const COLUMNS = [
   ["modified_duration", "修正デュレーション", 2],
 ];
 
+const KIND_LABELS = { coupon: "利付債", bill: "T-Bill", tips: "TIPS", frn: "FRN", strip: "ストリップス" };
 let items = [];
 let overlay = {};
 let sortKey = "remaining_years";
@@ -68,7 +75,8 @@ function render() {
   document.getElementById("body").innerHTML = rows.map((it) => {
     const cells = COLUMNS.map(([key, , digits]) => {
       const v = it[key];
-      const text = typeof v === "number" ? fmt(v, digits) : (v ?? "—");
+      const text = key === "kind" ? (KIND_LABELS[v] ?? v)
+        : typeof v === "number" ? fmt(v, digits) : (v ?? "—");
       return `<td>${text}</td>`;
     }).join("");
     const ov = overlay[it.id];
@@ -80,7 +88,7 @@ function render() {
 const data = await (await fetch("./data/latest.json")).json();
 items = data.items || [];
 document.getElementById("meta").textContent =
-  `出典: ${data.source} / 生成: ${data.generated_at ?? "—"}` +
+  `価格日: ${data.price_date ?? "—"} / 受渡日: ${data.settlement_date ?? "—"} / 生成: ${data.generated_at ?? "—"}` +
   (data.sample ? " / サンプルデータ（実勢価格ではありません）" : "");
 document.getElementById("kind").onchange = render;
 document.getElementById("overlay").onchange = async (event) => {
