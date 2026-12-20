@@ -1,0 +1,14 @@
+{
+  "generated_at": null,
+  "source": "sample (illustrative values, not market prices)",
+  "sample": true,
+  "items": [
+    {"id": "sample-2y-coupon", "kind": "coupon", "coupon_rate_pct": 4.0, "maturity": "2028-12-15", "remaining_years": 2.0, "price": 100.0, "ytm_pct": 4.0, "modified_duration": 1.9},
+    {"id": "sample-5y-coupon", "kind": "coupon", "coupon_rate_pct": 4.25, "maturity": "2031-12-15", "remaining_years": 5.0, "price": 100.0, "ytm_pct": 4.25, "modified_duration": 4.5},
+    {"id": "sample-10y-coupon", "kind": "coupon", "coupon_rate_pct": 4.5, "maturity": "2036-12-15", "remaining_years": 10.0, "price": 100.0, "ytm_pct": 4.5, "modified_duration": 7.9},
+    {"id": "sample-10y-strip", "kind": "strip", "coupon_rate_pct": 0.0, "maturity": "2036-12-15", "remaining_years": 10.0, "price": 64.0, "ytm_pct": 4.56, "modified_duration": 9.8},
+    {"id": "sample-20y-coupon", "kind": "coupon", "coupon_rate_pct": 5.0, "maturity": "2046-12-15", "remaining_years": 20.0, "price": 100.0, "ytm_pct": 5.0, "modified_duration": 12.4},
+    {"id": "sample-30y-coupon", "kind": "coupon", "coupon_rate_pct": 5.0, "maturity": "2056-12-15", "remaining_years": 30.0, "price": 100.0, "ytm_pct": 5.0, "modified_duration": 15.4},
+    {"id": "sample-30y-strip", "kind": "strip", "coupon_rate_pct": 0.0, "maturity": "2056-12-15", "remaining_years": 30.0, "price": 22.5, "ytm_pct": 5.09, "modified_duration": 29.3}
+  ]
+}
