@@ -59,19 +59,37 @@ const KIND_LABELS = { coupon: "利付債", bill: "T-Bill", tips: "TIPS", frn: "F
 let items = [];
 let overlay = {};
 let sortKey = "remaining_years";
+let sortDir = 1; // 1 = 昇順, -1 = 降順
 
 function render() {
   const kind = document.getElementById("kind").value;
   const head = document.getElementById("head");
-  head.innerHTML = COLUMNS.map(([key, label]) =>
-    `<th data-key="${key}">${label}</th>`).join("") + "<th>上書き</th>";
+  head.innerHTML = COLUMNS.map(([key, label]) => {
+    const arrow = key === sortKey ? (sortDir === 1 ? " ▲" : " ▼") : "";
+    const aria = key === sortKey ? ` aria-sort="${sortDir === 1 ? "ascending" : "descending"}"` : "";
+    return `<th data-key="${key}"${aria}>${label}${arrow}</th>`;
+  }).join("") + "<th>上書き</th>";
   head.querySelectorAll("th[data-key]").forEach((th) => {
-    th.onclick = () => { sortKey = th.dataset.key; render(); };
+    th.onclick = () => {
+      if (sortKey === th.dataset.key) {
+        sortDir = -sortDir;
+      } else {
+        sortKey = th.dataset.key;
+        sortDir = 1;
+      }
+      render();
+    };
   });
   const rows = items
     .filter((it) => !kind || it.kind === kind)
     .slice()
-    .sort((a, b) => (a[sortKey] ?? 0) > (b[sortKey] ?? 0) ? 1 : -1);
+    .sort((a, b) => {
+      const va = a[sortKey];
+      const vb = b[sortKey];
+      if (va === null || va === undefined) return vb === null || vb === undefined ? 0 : 1;
+      if (vb === null || vb === undefined) return -1;
+      return (va > vb ? 1 : va < vb ? -1 : 0) * sortDir;
+    });
   document.getElementById("body").innerHTML = rows.map((it) => {
     const cells = COLUMNS.map(([key, , digits]) => {
       const v = it[key];
