@@ -11,6 +11,7 @@
   th:first-child, td:first-child { text-align: left; }
   th { cursor: pointer; }
   .note { color: #555; }
+  .sub { color: #888; font-size: 0.8em; }
 </style>
 </head>
 <body>
@@ -27,6 +28,9 @@
       <option value="strip">ストリップス債（理論価格）</option>
     </select>
   </label>
+  <label>検索
+    <input type="search" id="query" placeholder="CUSIP・利率・償還日">
+  </label>
 </p>
 <p class="note">単価は FedInvest（米国財務省）の End of Day 参考価格（額面100あたりクリーンプライス）で、
 証券会社の販売単価ではありません。ストリップス債はパーイールドカーブからの理論価格です。
@@ -39,7 +43,7 @@ TIPS の利回りは実質利回り、FRN は利率リセットのため利回�
 import { fmt } from "./common.js";
 
 const COLUMNS = [
-  ["id", "銘柄ID", 0],
+  ["name", "銘柄名", 0],
   ["kind", "種別", 0],
   ["coupon_rate_pct", "利率%", 3],
   ["maturity", "償還日", 0],
@@ -50,6 +54,17 @@ const COLUMNS = [
 ];
 
 const KIND_LABELS = { coupon: "利付債", bill: "T-Bill", tips: "TIPS", frn: "FRN", strip: "ストリップス" };
+
+function bondName(it) {
+  const maturity = it.maturity.replaceAll("-", "/");
+  if (it.kind === "strip") {
+    const years = Math.round(it.remaining_years);
+    return `米国国債（ストリップス債・理論価格） 残存約${years}年 ${maturity}満期`;
+  }
+  const kindSuffix = { coupon: "", bill: "（T-Bill）", tips: "（TIPS）", frn: "（FRN）" }[it.kind] ?? "";
+  const coupon = it.kind === "bill" ? "" : ` ${it.coupon_rate_pct.toFixed(3)}%`;
+  return `米国国債${kindSuffix}${coupon} ${maturity}満期`;
+}
 let items = [];
 let sortKey = "remaining_years";
 let sortDir = 1; // 1 = 昇順, -1 = 降順
@@ -73,8 +88,15 @@ function render() {
       render();
     };
   });
+  const query = document.getElementById("query").value.trim().toLowerCase();
   const rows = items
     .filter((it) => !kind || it.kind === kind)
+    .filter((it) => !query ||
+      it.id.toLowerCase().includes(query) ||
+      it.name.toLowerCase().includes(query) ||
+      it.maturity.includes(query) ||
+      it.maturity.replaceAll("-", "/").includes(query) ||
+      String(it.coupon_rate_pct).includes(query))
     .slice()
     .sort((a, b) => {
       const va = a[sortKey];
@@ -86,6 +108,7 @@ function render() {
   document.getElementById("body").innerHTML = rows.map((it) => {
     const cells = COLUMNS.map(([key, , digits]) => {
       const v = it[key];
+      if (key === "name") return `<td>${v}<br><span class="sub">${it.id}</span></td>`;
       const text = key === "kind" ? (KIND_LABELS[v] ?? v)
         : typeof v === "number" ? fmt(v, digits) : (v ?? "—");
       return `<td>${text}</td>`;
@@ -95,11 +118,12 @@ function render() {
 }
 
 const data = await (await fetch("./data/latest.json")).json();
-items = data.items || [];
+items = (data.items || []).map((it) => ({ ...it, name: bondName(it) }));
 document.getElementById("meta").textContent =
   `価格日: ${data.price_date ?? "—"} / 受渡日: ${data.settlement_date ?? "—"} / 生成: ${data.generated_at ?? "—"}` +
   (data.sample ? " / サンプルデータ（実勢価格ではありません）" : "");
 document.getElementById("kind").onchange = render;
+document.getElementById("query").oninput = render;
 render();
 </script>
 </body>
