@@ -64,3 +64,31 @@ def test_clean_price_yield_roundtrip_mid_period():
     price = clean_price_from_yield(settle, date(2036, 11, 15), 0.05, 0.0498)
     ytm = yield_from_clean_price(settle, date(2036, 11, 15), 0.05, price)
     assert abs(ytm - 0.0498) < 1e-9
+
+
+def test_fetch_usdjpy_ecb_parse(monkeypatch):
+    from src import update
+
+    xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+    <gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01"
+      xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
+      <Cube><Cube time="2026-12-18">
+        <Cube currency="USD" rate="1.0704"/>
+        <Cube currency="JPY" rate="172.87"/>
+      </Cube></Cube>
+    </gesmes:Envelope>"""
+
+    class FakeResponse:
+        def read(self):
+            return xml
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(update.urllib.request, "urlopen", lambda *a, **k: FakeResponse())
+    fx = update.fetch_usdjpy_ecb()
+    assert fx["date"] == "2026-12-18"
+    assert abs(fx["usdjpy"] - 172.87 / 1.0704) < 0.001

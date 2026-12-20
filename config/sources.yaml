@@ -13,3 +13,8 @@ sources:
     kind: public
     url: https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
     note: ストリップス債の理論価格の算出に使う。CSV / XML で日次公開、キー不要。
+
+ecb_fx:
+  name: ECB euro foreign exchange reference rates
+  url: https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml
+  note: ドル円は EUR/JPY ÷ EUR/USD のクロスレート。損益分岐為替の参考値用。

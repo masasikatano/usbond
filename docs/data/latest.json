@@ -1,10 +1,15 @@
 {
- "generated_at": "2026-12-20T16:49:26+00:00",
+ "generated_at": "2026-12-20T17:52:22+00:00",
  "price_date": "2026-12-17",
  "settlement_date": "2026-12-18",
  "par_curve_date": "2026-12-17",
  "source": "FedInvest Historical Prices (Bureau of the Fiscal Service, TreasuryDirect) end-of-day clean prices; STRIPS rows are theoretical prices from the Daily Treasury Par Yield Curve Rates (U.S. Department of the Treasury). FedInvest prices are reference prices for market-based Treasury special securities, not broker offer prices.",
  "sample": false,
+ "fx": {
+  "usdjpy": 161.5004,
+  "date": "2026-12-18",
+  "source": "ECB euro foreign exchange reference rates (EUR/JPY / EUR/USD)"
+ },
  "items": [
   {
    "id": "912797WG8",

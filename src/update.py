@@ -6,6 +6,8 @@
   クリーンプライス）。End of Day 価格を採用する。
   注意: これは market-based Treasury special securities 向けの参考価格であり、
   証券会社で実際に買える販売単価ではない。
+- ECB euro foreign exchange reference rates: ドル円は EUR/JPY ÷ EUR/USD の
+  クロスレートで計算する（損益分岐為替の参考値用）。
 - Daily Treasury Par Yield Curve Rates (U.S. Department of the Treasury):
   ストリップス債は FedInvest に含まれないため、パーイールドカーブを
   補間した理論価格として別枠で生成する（price_basis で区別する）。
@@ -44,6 +46,7 @@ PAR_CURVE_CSV_URL = (
     "daily-treasury-rates.csv/{year}/all"
     "?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv"
 )
+ECB_FX_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 USER_AGENT = "usbond/1.0 (+https://github.com/masasikatano/usbond)"
 OUTPUT_PATH = Path(__file__).resolve().parent.parent / "docs" / "data" / "latest.json"
 
@@ -314,6 +317,34 @@ def build_items(
     return items
 
 
+def fetch_usdjpy_ecb() -> dict | None:
+    """ECB 日次参照レートからドル円（クロスレート）を取得する。失敗時は None。"""
+    try:
+        request = urllib.request.Request(ECB_FX_URL, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            root = ET.fromstring(response.read())
+    except Exception:
+        return None
+    rates: dict[str, float] = {}
+    fx_date = None
+    for element in root.iter():
+        if _localname(element.tag) != "cube":
+            continue
+        if "time" in element.attrib:
+            fx_date = element.attrib["time"]
+        currency = element.attrib.get("currency")
+        rate = element.attrib.get("rate")
+        if currency and rate:
+            rates[currency] = float(rate)
+    if fx_date is None or "USD" not in rates or "JPY" not in rates:
+        return None
+    return {
+        "usdjpy": round(rates["JPY"] / rates["USD"], 4),
+        "date": fx_date,
+        "source": "ECB euro foreign exchange reference rates (EUR/JPY / EUR/USD)",
+    }
+
+
 def find_latest_price_date(today: date, max_lookback: int = 10) -> tuple[date, list[dict]]:
     """End of Day 価格が揃った直近の営業日を探す。"""
     for offset in range(max_lookback + 1):
@@ -335,6 +366,10 @@ def main() -> None:
     par_curve = curves.get(curve_date) if curve_date else None
 
     items = build_items(records, price_date, par_curve)
+    fx = fetch_usdjpy_ecb()
+    if fx is None and OUTPUT_PATH.exists():
+        # 取得失敗時は前回値を残す（日付で古さが分かる）
+        fx = json.loads(OUTPUT_PATH.read_text(encoding="utf-8")).get("fx")
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "price_date": price_date.isoformat(),
@@ -349,6 +384,7 @@ def main() -> None:
             "offer prices."
         ),
         "sample": False,
+        "fx": fx,
         "items": items,
     }
     if OUTPUT_PATH.exists():
@@ -356,6 +392,7 @@ def main() -> None:
         if (
             existing.get("price_date") == payload["price_date"]
             and existing.get("items") == payload["items"]
+            and existing.get("fx") == payload["fx"]
         ):
             print(f"price_date={price_date} no change")
             return

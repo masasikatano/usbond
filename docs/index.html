@@ -161,8 +161,10 @@ const data = await (await fetch("./data/latest.json")).json();
 items = (data.items || []).map((it) => ({ ...it, name: bondName(it) }));
 settlementDate = data.settlement_date
   ? new Date(data.settlement_date + "T00:00:00Z") : new Date();
+if (data.fx?.usdjpy) document.getElementById("fx").value = data.fx.usdjpy;
 document.getElementById("meta").textContent =
   `価格日: ${data.price_date ?? "—"} / 受渡日: ${data.settlement_date ?? "—"} / 生成: ${data.generated_at ?? "—"}` +
+  (data.fx ? ` / ドル円: ${data.fx.usdjpy}（${data.fx.date}、ECB参照レート）` : "") +
   (data.sample ? " / サンプルデータ（実勢価格ではありません）" : "");
 document.getElementById("kind").onchange = render;
 document.getElementById("query").oninput = render;
