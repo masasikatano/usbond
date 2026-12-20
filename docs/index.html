@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>米国債比較 | usbond</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 960px; padding: 0 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid #ccc; padding: 0.4rem 0.6rem; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { cursor: pointer; }
+  .note { color: #555; }
+  .badge { border: 1px solid #888; border-radius: 0.5rem; padding: 0 0.4rem; font-size: 0.8em; }
+</style>
+</head>
+<body>
+<h1>米国債比較</h1>
+<p class="note" id="meta">読み込み中…</p>
+<p>
+  <label>種別
+    <select id="kind">
+      <option value="">すべて</option>
+      <option value="coupon">利付債</option>
+      <option value="strip">ストリップス債</option>
+    </select>
+  </label>
+  <label>ローカル上書き JSON
+    <input type="file" id="overlay" accept="application/json">
+  </label>
+</p>
+<p class="note">ローカル上書きはブラウザ内でのみ読み込み、送信・保存されません。
+形式は <code>{"items": {"&lt;id&gt;": {"available": true}}}</code> です。</p>
+<table>
+  <thead><tr id="head"></tr></thead>
+  <tbody id="body"></tbody>
+</table>
+<script type="module">
+import { fmt } from "./common.js";
+
+const COLUMNS = [
+  ["id", "銘柄ID", 0],
+  ["kind", "種別", 0],
+  ["coupon_rate_pct", "利率%", 3],
+  ["maturity", "償還日", 0],
+  ["remaining_years", "残存年", 1],
+  ["price", "単価", 2],
+  ["ytm_pct", "利回り%", 3],
+  ["modified_duration", "修正デュレーション", 2],
+];
+
+let items = [];
+let overlay = {};
+let sortKey = "remaining_years";
+
+function render() {
+  const kind = document.getElementById("kind").value;
+  const head = document.getElementById("head");
+  head.innerHTML = COLUMNS.map(([key, label]) =>
+    `<th data-key="${key}">${label}</th>`).join("") + "<th>上書き</th>";
+  head.querySelectorAll("th[data-key]").forEach((th) => {
+    th.onclick = () => { sortKey = th.dataset.key; render(); };
+  });
+  const rows = items
+    .filter((it) => !kind || it.kind === kind)
+    .slice()
+    .sort((a, b) => (a[sortKey] ?? 0) > (b[sortKey] ?? 0) ? 1 : -1);
+  document.getElementById("body").innerHTML = rows.map((it) => {
+    const cells = COLUMNS.map(([key, , digits]) => {
+      const v = it[key];
+      const text = typeof v === "number" ? fmt(v, digits) : (v ?? "—");
+      return `<td>${text}</td>`;
+    }).join("");
+    const ov = overlay[it.id];
+    const badge = ov ? `<span class="badge">${ov.available ? "対象" : "対象外"}</span>` : "";
+    return `<tr>${cells}<td>${badge}</td></tr>`;
+  }).join("");
+}
+
+const data = await (await fetch("./data/latest.json")).json();
+items = data.items || [];
+document.getElementById("meta").textContent =
+  `出典: ${data.source} / 生成: ${data.generated_at ?? "—"}` +
+  (data.sample ? " / サンプルデータ（実勢価格ではありません）" : "");
+document.getElementById("kind").onchange = render;
+document.getElementById("overlay").onchange = async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const parsed = JSON.parse(await file.text());
+  overlay = parsed.items || {};
+  render();
+};
+render();
+</script>
+</body>
+</html>
