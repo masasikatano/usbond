@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>米国債 税引後シミュレーション | usbond</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 960px; padding: 0 1rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border-bottom: 1px solid #ccc; padding: 0.4rem 0.6rem; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  .note { color: #555; }
+  .sub { color: #888; font-size: 0.8em; }
+  fieldset { border: 1px solid #ccc; margin: 1rem 0; }
+  label { display: inline-block; margin: 0.3rem 1rem 0.3rem 0; }
+  input { width: 9em; }
+  .neg { color: #b00; }
+</style>
+</head>
+<body>
+<h1>米国債 税引後シミュレーション</h1>
+<p><a href="./index.html">米国債比較へ戻る</a></p>
+<p class="note" id="meta">読み込み中…</p>
+<p class="note">利付債1銘柄とストリップス債1銘柄を同額ずつ購入し、評価日時点で
+日本円でいくらになるかを、特定口座（源泉徴収あり）の税金
+（利子・譲渡益とも20.315%）を差し引いて試算します。
+入力値はブラウザ内だけで計算し、保存・送信しません。</p>
+<p class="note">単価の初期値は公開データによる参考価格（利付債は FedInvest の
+End of Day 参考価格、ストリップス債はパーイールドカーブからの理論価格）で、
+証券会社の販売単価ではありません。実際に購入する際は、提示された単価と
+為替レートを入力欄へ上書きしてください。</p>
+
+<fieldset>
+  <legend>共通の前提</legend>
+  <label>購入日（受渡日として計算）
+    <input type="date" id="buyDate" value="2027-01-04">
+  </label>
+  <label>評価日
+    <input type="date" id="valDate" value="2027-12-31">
+  </label>
+  <label>各銘柄の購入金額（円）
+    <input type="number" id="amount" value="1000000" min="0" step="10000">
+  </label>
+  <label>購入時ドル円
+    <input type="number" id="fxBuy" min="0" step="0.01">
+  </label>
+  <label>購入時の為替スプレッド（円/USD）
+    <input type="number" id="spreadBuy" value="0.25" min="0" step="0.01">
+  </label>
+  <label>評価日ドル円
+    <input type="number" id="fxVal" value="147" min="0" step="0.01">
+  </label>
+  <label>売却・円転時の為替スプレッド（円/USD）
+    <input type="number" id="spreadSell" value="0" min="0" step="0.01">
+  </label>
+  <p class="note">為替スプレッドの例: 円貨決済では片道0.25円程度、
+  事前にドルを用意する外貨決済では0円に近づきます。証券会社・方法により異なります。</p>
+</fieldset>
+
+<fieldset>
+  <legend>銘柄ごとの前提</legend>
+  <p>米国国債 4.000% 2028/02/29満期 <span class="sub">91282CGP0</span><br>
+    <label>購入単価（額面100あたり）
+      <input type="number" id="priceCoupon" min="0" step="0.01">
+    </label>
+    <label>評価日の想定利回り%（空欄＝購入時利回り）
+      <input type="number" id="yieldCoupon" min="-5" step="0.01" placeholder="空欄可">
+    </label>
+  </p>
+  <p>米国国債（ストリップス債・理論価格） 2028/05/15満期<br>
+    <label>購入単価（額面100あたり）
+      <input type="number" id="priceStrip" min="0" step="0.01">
+    </label>
+    <label>評価日の想定利回り%（空欄＝購入時利回り）
+      <input type="number" id="yieldStrip" min="-5" step="0.01" placeholder="空欄可">
+    </label>
+  </p>
+</fieldset>
+
+<div id="result"></div>
+
+<p class="note">計算の前提と近似:</p>
+<ul class="note">
+  <li>額面は100USD単位に切り下げ、買えなかった端数は円の現金として残します。
+    購入代金には経過利子を含めます。</li>
+  <li>利金は支払時に20.315%が源泉徴収され、税引後のドルが外貨預り金に入る
+    ものとして計算します（税額は支払時の為替で円換算し、同額相当のドルが
+    差し引かれるため、税引後利金は為替によらず利金の79.685%です）。</li>
+  <li>評価日時点で未満期のため、評価額は想定利回りから計算した単価
+    （＋経過利子）による時価です。「保有継続」は含み益への課税なし、
+    「売却」は譲渡損益（円換算の売却代金−取得費）へ20.315%を課税します。
+    2銘柄を同一年に売却する場合は損益通算した合計も表示します。
+    他の株式・投資信託等との損益通算は含みません。</li>
+  <li>取得費・売却代金の円換算は、入力した為替レート（スプレッド込み）で
+    行う近似です。実際の特定口座では約定日のTTS/TTBで換算されるため、
+    決済方法によっては税額がずれます。</li>
+  <li>利金の国内入金までの日数、評価日が休日の場合の取扱い、
+    利金の再投資は考慮しません。</li>
+</ul>
+
+<script type="module">
+import { fmt } from "./common.js";
+
+const TAX = 0.20315;
+const BONDS = [
+  { key: "coupon", name: "米国国債 4.000% 2028/02/29満期", cusip: "91282CGP0",
+    kind: "coupon", couponRate: 0.04, maturity: "2028-02-29",
+    priceId: "priceCoupon", yieldId: "yieldCoupon" },
+  { key: "strip", name: "米国国債（ストリップス債・理論価格） 2028/05/15満期", cusip: null,
+    kind: "strip", couponRate: 0, maturity: "2028-05-15",
+    priceId: "priceStrip", yieldId: "yieldStrip" },
+];
+
+function parseDate(s) { return new Date(s + "T00:00:00Z"); }
+function addMonths(d, months) {
+  const month = d.getUTCMonth() + months;
+  const year = d.getUTCFullYear() + Math.floor(month / 12);
+  const m = ((month % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
+  // 満期が月末なら利払日も月末にそろえる（例: 2/29満期 → 8/31・2月末）
+  const srcLastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  const day = d.getUTCDate() === srcLastDay ? lastDay : Math.min(d.getUTCDate(), lastDay);
+  return new Date(Date.UTC(year, m, day));
+}
+function couponSchedule(settlement, maturity) {
+  // (前回利払日, 次回以降の利払日リスト)
+  const dates = [];
+  let d = maturity;
+  while (d > settlement) { dates.push(d); d = addMonths(d, -6); }
+  dates.reverse();
+  return { prev: d, dates };
+}
+function accrued(settlement, bond) {
+  if (bond.kind !== "coupon") return 0;
+  const { prev, dates } = couponSchedule(settlement, parseDate(bond.maturity));
+  const period = (dates[0] - prev) / 86400000;
+  const days = (settlement - prev) / 86400000;
+  return 100 * bond.couponRate / 2 * days / period;
+}
+function cleanPrice(settlement, bond, ytm) {
+  const maturity = parseDate(bond.maturity);
+  if (bond.kind === "strip") {
+    const years = (maturity - settlement) / 86400000 / 365.25;
+    return 100 / Math.pow(1 + ytm / 2, years * 2);
+  }
+  const { prev, dates } = couponSchedule(settlement, maturity);
+  const period = (dates[0] - prev) / 86400000;
+  const w = (dates[0] - settlement) / 86400000 / period;
+  let dirty = 0;
+  dates.forEach((d, i) => {
+    const amount = 100 * bond.couponRate / 2 + (d.getTime() === maturity.getTime() ? 100 : 0);
+    dirty += amount / Math.pow(1 + ytm / 2, w + i);
+  });
+  return dirty - accrued(settlement, bond);
+}
+function yieldFromPrice(settlement, bond, price) {
+  let lo = -0.05, hi = 1.0;
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    if (cleanPrice(settlement, bond, mid) > price) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+function simulate(bond, p) {
+  const buy = parseDate(p.buyDate), val = parseDate(p.valDate);
+  const price = parseFloat(document.getElementById(bond.priceId).value);
+  const yieldInput = document.getElementById(bond.yieldId).value;
+  const buyYield = yieldFromPrice(buy, bond, price);
+  const valYield = yieldInput === "" ? buyYield : parseFloat(yieldInput) / 100;
+  const accBuy = accrued(buy, bond);
+  const dirtyBuy = price + accBuy;
+  const fxBuyEff = p.fxBuy + p.spreadBuy;
+  const costPerUnit = dirtyBuy * fxBuyEff; // 額面100USDあたり円
+  const units = Math.floor(p.amount / costPerUnit);
+  const face = units * 100;
+  const costJpy = units * costPerUnit;
+  const leftover = p.amount - costJpy;
+
+  // 購入後〜評価日までの利金（税引後ドル）
+  let couponGrossUsd = 0;
+  if (bond.kind === "coupon") {
+    const { dates } = couponSchedule(buy, parseDate(bond.maturity));
+    const count = dates.filter((d) => d <= val).length;
+    couponGrossUsd = face * bond.couponRate / 2 * count;
+  }
+  const couponNetUsd = couponGrossUsd * (1 - TAX);
+
+  const valPrice = cleanPrice(val, bond, valYield);
+  const accVal = accrued(val, bond);
+  const dirtyValUsd = face * (valPrice + accVal) / 100;
+
+  const holdJpy = leftover + (couponNetUsd + dirtyValUsd) * p.fxVal;
+  const sellFx = p.fxVal - p.spreadSell;
+  const proceedsJpy = dirtyValUsd * sellFx;
+  const gainJpy = proceedsJpy - costJpy;
+  const sellTaxJpy = Math.max(gainJpy, 0) * TAX;
+  const sellJpy = leftover + couponNetUsd * sellFx + proceedsJpy - sellTaxJpy;
+
+  return { bond, price, buyYield, valYield, accBuy, units, face, costJpy, leftover,
+    couponGrossUsd, couponNetUsd, valPrice, accVal, holdJpy,
+    proceedsJpy, gainJpy, sellTaxJpy, sellJpy };
+}
+
+function yen(v) { return fmt(Math.round(v), 0) + "円"; }
+function signedYen(v) {
+  const s = yen(Math.abs(v));
+  return v < 0 ? `<span class="neg">-${s}</span>` : s;
+}
+
+function render() {
+  const p = {
+    buyDate: document.getElementById("buyDate").value,
+    valDate: document.getElementById("valDate").value,
+    amount: parseFloat(document.getElementById("amount").value),
+    fxBuy: parseFloat(document.getElementById("fxBuy").value),
+    spreadBuy: parseFloat(document.getElementById("spreadBuy").value) || 0,
+    fxVal: parseFloat(document.getElementById("fxVal").value),
+    spreadSell: parseFloat(document.getElementById("spreadSell").value) || 0,
+  };
+  const el = document.getElementById("result");
+  if (!(p.amount > 0 && p.fxBuy > 0 && p.fxVal > 0 && p.buyDate && p.valDate)) {
+    el.innerHTML = "<p class='note'>前提を入力してください。</p>";
+    return;
+  }
+  const rows = BONDS.map((b) => simulate(b, p));
+  const totalAmount = p.amount * rows.length;
+  const totalHold = rows.reduce((s, r) => s + r.holdJpy, 0);
+  // 2銘柄とも売却し損益通算した場合
+  const totalGain = rows.reduce((s, r) => s + r.gainJpy, 0);
+  const totalSellTaxOffset = Math.max(totalGain, 0) * TAX;
+  const totalSellStandalone = rows.reduce((s, r) => s + r.sellJpy, 0);
+  const totalSellOffset = totalSellStandalone
+    + rows.reduce((s, r) => s + r.sellTaxJpy, 0) - totalSellTaxOffset;
+
+  const head = `<tr><th>項目</th>${rows.map((r) =>
+    `<th>${r.bond.name}${r.bond.cusip ? `<br><span class="sub">${r.bond.cusip}</span>` : ""}</th>`).join("")}</tr>`;
+  const line = (label, f) =>
+    `<tr><td>${label}</td>${rows.map((r) => `<td>${f(r)}</td>`).join("")}</tr>`;
+  el.innerHTML = `<table>${head}
+    ${line("購入単価 / 購入時利回り", (r) => `${fmt(r.price, 2)} / ${fmt(r.buyYield * 100, 3)}%`)}
+    ${line("経過利子（額面100あたり）", (r) => fmt(r.accBuy, 4))}
+    ${line("額面（USD）", (r) => fmt(r.face, 0))}
+    ${line("購入代金（経過利子・スプレッド込み）", (r) => yen(r.costJpy))}
+    ${line("端数の現金", (r) => yen(r.leftover))}
+    ${line("評価日までの利金（税引前 → 税引後、USD）",
+      (r) => `${fmt(r.couponGrossUsd, 2)} → ${fmt(r.couponNetUsd, 2)}`)}
+    ${line("評価日の想定利回り / 評価単価",
+      (r) => `${fmt(r.valYield * 100, 3)}% / ${fmt(r.valPrice, 2)}`)}
+    ${line("<strong>評価日時点の金額（保有継続、税引後利金込み）</strong>",
+      (r) => `<strong>${yen(r.holdJpy)}</strong>`)}
+    ${line("　損益（購入金額比）", (r) => signedYen(r.holdJpy - p.amount))}
+    ${line("評価日に売却した場合の譲渡損益", (r) => signedYen(r.gainJpy))}
+    ${line("　譲渡益税（単独計算）", (r) => yen(r.sellTaxJpy))}
+    ${line("<strong>評価日に売却した場合の金額（税引後）</strong>",
+      (r) => `<strong>${yen(r.sellJpy)}</strong>`)}
+    ${line("　損益（購入金額比）", (r) => signedYen(r.sellJpy - p.amount))}
+  </table>
+  <table>
+    <tr><th>合計（${rows.length}銘柄、各${yen(p.amount)}）</th><th>金額</th><th>損益</th></tr>
+    <tr><td>保有継続</td><td>${yen(totalHold)}</td><td>${signedYen(totalHold - totalAmount)}</td></tr>
+    <tr><td>評価日に両銘柄を売却（損益通算後、譲渡益税 ${yen(totalSellTaxOffset)}）</td>
+        <td>${yen(totalSellOffset)}</td><td>${signedYen(totalSellOffset - totalAmount)}</td></tr>
+  </table>`;
+}
+
+// 初期値: 公開データ（FedInvest参考価格・理論価格・ECB参照レート）
+const data = await (await fetch("./data/latest.json")).json();
+const items = data.items || [];
+const couponItem = items.find((it) => it.id === "91282CGP0");
+if (couponItem) document.getElementById("priceCoupon").value = couponItem.price.toFixed(2);
+// ストリップス理論価格: 理論価格行の利回りを残存年数で補間し、購入日時点の価格に直す
+const stripRows = items.filter((it) => it.kind === "strip" && it.ytm_pct !== null)
+  .sort((a, b) => a.remaining_years - b.remaining_years);
+if (stripRows.length) {
+  const buy = parseDate(document.getElementById("buyDate").value);
+  const bond = BONDS[1];
+  const years = (parseDate(bond.maturity) - buy) / 86400000 / 365.25;
+  let ytm = stripRows[stripRows.length - 1].ytm_pct;
+  for (let i = 0; i < stripRows.length; i++) {
+    if (years <= stripRows[i].remaining_years) {
+      if (i === 0) { ytm = stripRows[0].ytm_pct; break; }
+      const a = stripRows[i - 1], b = stripRows[i];
+      ytm = a.ytm_pct + (b.ytm_pct - a.ytm_pct)
+        * (years - a.remaining_years) / (b.remaining_years - a.remaining_years);
+      break;
+    }
+  }
+  document.getElementById("priceStrip").value =
+    cleanPrice(buy, bond, ytm / 100).toFixed(2);
+}
+if (data.fx?.usdjpy) document.getElementById("fxBuy").value = data.fx.usdjpy;
+document.getElementById("meta").textContent =
+  `参考価格日: ${data.price_date ?? "—"}` +
+  (data.fx ? ` / ドル円初期値: ${data.fx.usdjpy}（${data.fx.date}、ECB参照レート）` : "");
+document.querySelectorAll("input").forEach((el) => el.addEventListener("input", render));
+render();
+</script>
+</body>
+</html>
